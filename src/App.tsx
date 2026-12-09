@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
   MODES, MODE_LABEL, NUMBER_SIGN, type Mode, convert, sanitize, brailleCell, brailleCharLabel,
-  decodeToText,
+  decodeToText, isBrailleDigitCell, isBrailleLetterCell,
 } from "./lib/codec"
 import {
   brailleStateFromInput, completeModeSwitch, finishBrailleCell, initialBrailleKeyboard,
@@ -201,6 +201,7 @@ export default function App() {
   }
   const pressMorseSignal = (signal: "." | "-") => {
     const transition = transitionMorse(morseKeyboard, { type: "signal", signal })
+    if (!transition.accepted) return
     setInput((value) => value + signal)
     setMorseKeyboard(transition.state)
   }
@@ -471,7 +472,10 @@ export default function App() {
                   </div>
                   <button
                     className={`${keyCls} mt-2 min-h-10 w-full whitespace-nowrap px-2 text-xs disabled:cursor-not-allowed disabled:opacity-40`}
-                    disabled={brailleKeyboard.status !== "selecting-number"}
+                    disabled={
+                      brailleKeyboard.status !== "selecting-number" ||
+                      !isBrailleDigitCell(brailleCell(brailleKeyboard.dots))
+                    }
                     onClick={commitBrailleNumber}
                   >
                     Add number
@@ -492,7 +496,18 @@ export default function App() {
                 >
                   Space
                 </button>
-                <button className={`${keyCls} flex-1 text-base`} onClick={() => { commitBrailleCell() }}>Add cell</button>
+                <button
+                  className={`${keyCls} flex-1 text-base disabled:cursor-not-allowed disabled:opacity-40`}
+                  disabled={
+                    brailleKeyboard.status === "ready" ||
+                    (brailleKeyboard.status === "selecting"
+                      ? !isBrailleLetterCell(brailleCell(brailleKeyboard.dots))
+                      : !isBrailleDigitCell(brailleCell(brailleKeyboard.dots)))
+                  }
+                  onClick={() => { commitBrailleCell() }}
+                >
+                  Add cell
+                </button>
                 <button
                   className={`${keyCls} flex-1 text-base`}
                   onClick={() => {

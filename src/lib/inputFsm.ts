@@ -1,5 +1,6 @@
 import {
-  BRAILLE_BLANK, BRAILLE_LETTER_SIGN, isMorsePrefix, NUMBER_SIGN, type Mode,
+  BRAILLE_BLANK, BRAILLE_LETTER_SIGN, isBrailleDigitCell, isBrailleLetterCell,
+  isMorsePrefix, NUMBER_SIGN, type Mode,
 } from "./codec"
 
 export type ModeSwitchState = {
@@ -105,6 +106,7 @@ export function transitionBraille(
   if (event.type === "commit-number") {
     if (state.status !== "selecting-number") return { state, output: "", committedCell: false }
     const cell = makeCell(state.dots)
+    if (!isBrailleDigitCell(cell)) return { state, output: "", committedCell: false }
     return {
       state: initialBrailleKeyboard("numbers"),
       output: `${state.mode === "numbers" ? "" : NUMBER_SIGN}${cell}`,
@@ -113,6 +115,10 @@ export function transitionBraille(
   }
 
   const cell = state.status === "ready" ? null : makeCell(state.dots)
+  if (
+    (state.status === "selecting" && !isBrailleLetterCell(cell ?? "")) ||
+    (state.status === "selecting-number" && !isBrailleDigitCell(cell ?? ""))
+  ) return { state, output: "", committedCell: false }
   const prefix = state.status === "selecting"
     ? state.previousMode === "numbers" ? BRAILLE_LETTER_SIGN : ""
     : state.status === "selecting-number" && state.mode === "letters" ? NUMBER_SIGN : ""
@@ -150,10 +156,11 @@ export function transitionMorse(
   event: MorseKeyboardEvent,
 ): MorseTransition {
   if (event.type === "signal") {
-    if (state.status === "invalid") return { state, accepted: true, gap: null }
+    if (state.status === "invalid") return { state, accepted: false, gap: null }
     const prefix = `${state.status === "composing" ? state.prefix : ""}${event.signal}`
+    if (!isMorsePrefix(prefix)) return { state, accepted: false, gap: null }
     return {
-      state: isMorsePrefix(prefix) ? { status: "composing", prefix } : { status: "invalid" },
+      state: { status: "composing", prefix },
       accepted: true,
       gap: null,
     }

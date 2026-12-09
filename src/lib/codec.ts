@@ -8,6 +8,8 @@ const BRAILLE_DIGITS = "⠚⠁⠃⠉⠙⠑⠋⠛⠓⠊" // 0-9 (a-j patterns)
 export const NUMBER_SIGN = "⠼"
 export const BRAILLE_LETTER_SIGN = "⠰"
 export const BRAILLE_BLANK = "\u2800"
+const BRAILLE_LETTER_CELLS = new Set(BRAILLE_LETTERS)
+const BRAILLE_DIGIT_CELLS = new Set(BRAILLE_DIGITS)
 const MORSE_LETTERS = [".-","-...","-.-.","-..",".","..-.","--.","....","..",".---","-.-",".-..","--","-.","---",".--.","--.-",".-.","...","-","..-","...-",".--","-..-","-.--","--.."]
 const MORSE_DIGITS = ["-----",".----","..---","...--","....-",".....","-....","--...","---..","----."]
 
@@ -29,10 +31,47 @@ for (let i = 0; i < 10; i++) {
 export const isMorsePrefix = (prefix: string) =>
   prefix.length > 0 && [...fromMorse.keys()].some((code) => code.startsWith(prefix))
 
+export const isBrailleLetterCell = (cell: string) => BRAILLE_LETTER_CELLS.has(cell)
+export const isBrailleDigitCell = (cell: string) => BRAILLE_DIGIT_CELLS.has(cell)
+
 /** Text accepts only letters, digits and spaces. */
 export const sanitizeText = (s: string) => s.replace(/[^a-zA-Z0-9 ]/g, "")
-export const sanitizeBraille = (s: string) => s.replace(/[^\u2800-\u28FF \n]/g, "")
-export const sanitizeMorse = (s: string) => s.replace(/[^.\-/ ]/g, "")
+export const sanitizeBraille = (s: string) => {
+  let numberMode = false
+  let result = ""
+  for (const cell of s) {
+    if (cell === " " || cell === "\n" || cell === BRAILLE_BLANK) {
+      result += cell
+      numberMode = false
+    } else if (cell === NUMBER_SIGN) {
+      result += cell
+      numberMode = true
+    } else if (cell === BRAILLE_LETTER_SIGN) {
+      result += cell
+      numberMode = false
+    } else if (isBrailleLetterCell(cell) && (!numberMode || isBrailleDigitCell(cell))) {
+      result += cell
+    }
+  }
+  return result
+}
+export const sanitizeMorse = (s: string) => {
+  let result = ""
+  let prefix = ""
+  for (const signal of s) {
+    if (signal === "." || signal === "-") {
+      const nextPrefix = prefix + signal
+      if (isMorsePrefix(nextPrefix)) {
+        result += signal
+        prefix = nextPrefix
+      }
+    } else if (signal === "/" || signal === " ") {
+      result += signal
+      prefix = ""
+    }
+  }
+  return result
+}
 export const sanitize = (m: Mode, s: string) =>
   m === "text" ? sanitizeText(s) : m === "braille" ? sanitizeBraille(s) : sanitizeMorse(s)
 
